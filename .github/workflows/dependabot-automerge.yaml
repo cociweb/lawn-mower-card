@@ -1,15 +1,14 @@
 name: Dependabot Auto-merge
 
-# pull_request_target: a Dependabot PR-okon a sima pull_request workflow-k
-# read-only GITHUB_TOKEN-t kapnak, ezért itt a base repo kontextusában futunk.
-# FONTOS: ebben a workflow-ban NEM szabad a PR kódját checkout-olni.
-# A merge-t a main branch-védelem kötelező "Validate" check-je kapuzza.
+# A workflow_run trigger a "Main" workflow befejezése után fut, a base repo
+# kontextusában, írható GITHUB_TOKEN-nel. Nem szükséges a pull_request_target
+# (ami publikus repón alapból tiltott). A PR kódját NEM checkout-oljuk.
+# Csak akkor merge-elünk, ha a Main (Validate) sikeres volt.
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-    branches:
-      - 'main'
+  workflow_run:
+    workflows: ['Main']
+    types: [completed]
 
 permissions:
   contents: write
@@ -19,17 +18,42 @@ jobs:
   automerge:
     name: Enable Auto-merge
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
     steps:
-      - name: 💿 Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: ↔️ Enable Auto-merge for minor and patch Dependabot PRs
-        if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
-        run: gh pr merge --auto --squash "$PR_URL"
+      - name: 🔍 Check Dependabot PR and update type
+        id: check
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          merge=false
+          if [ -n "$PR_NUMBER" ]; then
+            author=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.user.login')
+            state=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.state')
+            head=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.head.sha')
+            title=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.title')
+            echo "PR #$PR_NUMBER: $title"
+            if [ "$author" = "dependabot[bot]" ] && [ "$state" = "open" ] && [ "$head" = "$HEAD_SHA" ]; then
+              # Dependabot cím: "Bump <dep> from <A> to <B>". Csak minor/patch (azonos major).
+              from=$(echo "$title" | sed -nE 's/.* from ([0-9]+)[^ ]* to ([0-9]+).*/\1/p')
+              to=$(echo "$title" | sed -nE 's/.* from ([0-9]+)[^ ]* to ([0-9]+).*/\2/p')
+              if [ -n "$from" ] && [ "$from" = "$to" ]; then merge=true; fi
+            fi
+          fi
+          echo "merge=$merge" >> "$GITHUB_OUTPUT"
+          echo "merge=$merge"
+
+      - name: ↔️ Merge minor and patch Dependabot PRs
+        if: steps.check.outputs.merge == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --match-head-commit "$HEAD_SHA"
