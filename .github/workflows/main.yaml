@@ -65,10 +65,9 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '*'
-          cache: npm
 
       - name: 📦 Install Packages
-        run: npm ci --ignore-scripts --legacy-peer-deps
+        run: npm install --ignore-scripts --legacy-peer-deps --no-package-lock
 
       - name: 🔧 Setup Husky
         run: npm run prepare
@@ -95,7 +94,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: 📦 Install Packages
-        run: npm ci --ignore-scripts --legacy-peer-deps
+        run: npm install --ignore-scripts --legacy-peer-deps --no-package-lock
 
       - name: 🔧 Setup Husky
         run: npm run prepare
