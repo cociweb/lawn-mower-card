@@ -1,0 +1,35 @@
+name: Dependabot Auto-merge
+
+# pull_request_target: a Dependabot PR-okon a sima pull_request workflow-k
+# read-only GITHUB_TOKEN-t kapnak, ezért itt a base repo kontextusában futunk.
+# FONTOS: ebben a workflow-ban NEM szabad a PR kódját checkout-olni.
+# A merge-t a main branch-védelem kötelező "Validate" check-je kapuzza.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    branches:
+      - 'main'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    name: Enable Auto-merge
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    steps:
+      - name: 💿 Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: ↔️ Enable Auto-merge for minor and patch Dependabot PRs
+        if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
