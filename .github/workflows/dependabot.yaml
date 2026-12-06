@@ -1,0 +1,30 @@
+name: Dependabot
+
+# Dependabot has no public API to trigger version updates. A change to
+# .github/dependabot.yml on the default branch makes it re-run the checks.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  trigger:
+    name: Trigger Dependabot Updates
+    runs-on: ubuntu-latest
+    steps:
+      - name: ⬇️ Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: 🤖 Touch dependabot.yml
+        run: |
+          file=".github/dependabot.yml"
+          if [ -x "$file" ]; then chmod -x "$file"; else chmod +x "$file"; fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add "$file"
+          git commit -m "ci: trigger dependabot updates [skip ci]"
+          git push
