@@ -18,7 +18,7 @@ jobs:
   build:
     name: build
     concurrency:
-      group: validate-group
+      group: build-${{ github.ref }}
       cancel-in-progress: true
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.bump-type == 'build'
     runs-on: ubuntu-latest
