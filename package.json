@@ -75,7 +75,7 @@
     "rollup-plugin-typescript2": "^0.37.0",
     "semantic-release": "^26.0.1",
     "svgo": "^4.1.0",
-    "typescript": "^6.0.2"
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "svgo": "^4.1.0",
